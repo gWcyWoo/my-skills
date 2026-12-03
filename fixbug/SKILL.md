@@ -42,7 +42,7 @@ If any check fails, the candidate is not the root cause: continue the chain.
 - *Boundary:* change only what the confirmed root cause needs, plus one regression test. No refactor, rename, format change or cleanup outside those lines.
 - *Change scope:* list every file and function (or config key) that the fix will change, the regression test file included. Also list the nearby areas that stay unchanged (the same file, the same flow). The implementation stays inside this scope.
 - *Other problems:* list every other problem you find in a separate section. Do not fix it. Fix an item only after the user explicitly agrees to that item.
-- *No regression:* list every caller and consumer of the changed code (LSP findReferences, or grep the whole repo incl. tests, scripts, configs). For each, state why its behavior stays the same, or state that it changes and why that change is the fix.
+- *No regression:* list every caller and consumer of the changed code (search the whole repo, incl. tests, scripts, configs). For each, state why its behavior stays the same, or state that it changes and why that change is the fix.
 - *No over-design:* no new abstraction, parameter, config option or layer unless two current call sites need it, or the user asked for it. When the user names an abstraction, follow it exactly.
 - *Regression test:* when the project's test framework can express the minimal reproduction, add one test from it. It must FAIL on `BASE` and PASS with the fix.
 
