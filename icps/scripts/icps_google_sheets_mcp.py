@@ -5,7 +5,7 @@
 #   "mcp-google-sheets==0.6.3",
 # ]
 # ///
-"""Codex launcher for mcp-google-sheets with stale-connection recovery."""
+"""Stdio MCP launcher for mcp-google-sheets with stale-connection recovery."""
 
 from __future__ import annotations
 

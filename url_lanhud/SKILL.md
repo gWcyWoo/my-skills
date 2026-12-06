@@ -11,7 +11,7 @@ Enumerate every design draft in a Lanhu UI design project as standalone `detailD
 
 Accept either:
 
-- A Lanhu UI design project URL with `tid` and `pid` parameters and **no** `docId`. Example: `https://lanhuapp.com/web/#/item/project/stage?tid=...&pid=...`. If it is an invite link, resolve it first with `lanhu_resolve_invite_link`.
+- A Lanhu UI design project URL with `tid` and `pid` parameters and **no** `docId`. Example: `https://lanhuapp.com/web/#/item/project/stage?tid=...&pid=...`. If it is an invite link, resolve it first via the host's exposed Lanhu MCP tool (`lanhu_resolve_invite_link`).
 - An already-cached `lanhu_get_designs` JSON response and the originating project URL.
 
 If neither is provided, ask the user for exactly one thing: `请提供蓝湖 UI 设计项目地址（含 tid+pid，不含 docId）。`
@@ -22,7 +22,7 @@ If the URL contains `docId=`, refuse: it is a PRD/Axure prototype, not a UI desi
 
 1. Locate the project root with `git rev-parse --show-toplevel`; if that fails, use the current working directory. Ensure `lanhu/links/` exists.
 2. Validate URL shape. The URL must contain both `tid=` and `pid=`. Extract `pid`. Reject the URL if `docId=` is present.
-3. Fetch the design list with `lanhu_get_designs(url)`. Capture `project_name`, `total_designs`, and the full `designs[]` array. Each entry must have `index`, `id`, `name`.
+3. Fetch the design list via the host's exposed Lanhu MCP tool (`lanhu_get_designs(url)`). Capture `project_name`, `total_designs`, and the full `designs[]` array. Each entry must have `index`, `id`, `name`.
 4. For every design, format the viewer URL exactly as:
 
    ```

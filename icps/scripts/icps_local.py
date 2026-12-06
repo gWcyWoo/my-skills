@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ICPS (Codex edition) — Google Sheets 存储适配器,本地文件后端。
+"""ICPS — Google Sheets 存储适配器,本地文件后端。
 
 与 icpl/icpd/icpf 实现相同合约(统一行格式 iole-item.row)。
 生产时走 MCP 读 Google Sheets,本文件用本地 JSON 跑测试。

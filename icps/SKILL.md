@@ -1,9 +1,9 @@
 ---
 name: icps
-description: Google Sheets 存储适配器(Codex版)。归一统一行格式，提供本地 canonical 原子查询和状态迁移，并生成源表写回载荷；被 iole 调用，一般不直接面向用户。
+description: Google Sheets 存储适配器。归一统一行格式，提供本地 canonical 原子查询和状态迁移，并生成源表写回载荷；被 iole 调用，一般不直接面向用户。
 ---
 
-# ICPS(Codex 版)
+# ICPS
 
 职责两件:**归一**(Google Sheets 字段 → 统一行格式)与**本地 canonical 原子读写/源表写回适配**。不分析语义、不选择相关行、不创建任务。文件锁只覆盖同一路径的本地操作，不是远端 Sheets 的事务或 CAS。
 
@@ -11,13 +11,13 @@ description: Google Sheets 存储适配器(Codex版)。归一统一行格式，�
 
 ## 归一(Google Sheets)
 
-模型用 Codex MCP `mcp__google_sheets__get_sheet_data` 取原始 values,再归一:
+模型通过当前宿主暴露的 Google Sheets MCP 工具（对应 `get_sheet_data` 能力）取原始 values,再归一:
 
 ```
 python3 scripts/sheet_normalize.py --values <raw.json> --out <sheet.json>
 ```
 
-**落盘 MCP 响应**——用工具宿主对返回的 CallToolResult 对象直接 JSON 序列化并写入 `raw.json`，完整保存字段与多行文本，不让模型重新抄写、简化或重构。可用宿主文件 API/安全 stdin；只有无法直接保存时才用 `apply_patch`。禁止把含凭证或原始数据的字符串插入 shell 命令，避免转义与命令替换损坏。
+**落盘 MCP 响应**——用工具宿主对返回的 CallToolResult 对象直接 JSON 序列化并写入 `raw.json`，完整保存字段与多行文本，不让模型重新抄写、简化或重构。可用宿主文件 API/安全 stdin；只有无法程序化直接落盘时才退回到文件补丁/编辑工具。禁止把含凭证或原始数据的字符串插入 shell 命令，避免转义与命令替换损坏。
 
 也可跳过手写文件,用 `--stdin` 从管道读取并同时持久化:
 
@@ -34,7 +34,7 @@ MCP/API 返回错误信封时当场直呼原因,不含糊成 `no_values`:
 404 → `doc_not_found`(多半是 doc_id 打错,回指 `--values` 来源),其余 → `source_error`(detail 带原始 code)。
 MCP 调用属模型 I/O,列映射属确定性变换——分工不混。
 
-Codex 侧 `google-sheets` MCP 通过 `scripts/icps_google_sheets_mcp.py` 启动固定版本的上游连接器。
+本技能配套的 `google-sheets` MCP 通过 `scripts/icps_google_sheets_mcp.py` 启动固定版本的上游连接器（适用于任意支持 stdio MCP 的宿主）。
 该脚本只适配传输层:遇到 `Broken pipe`、TLS EOF、连接重置或超时时关闭失效连接并有限重试;
 工具名、参数、返回值与业务流程保持不变。
 
@@ -111,7 +111,7 @@ python3 scripts/sheet_writeback.py --values <raw.json> --link <sheet.json> \
         --spreadsheet-id <doc_id> --sheet Sheet1 --role <role> --row-ids r25
 ```
 
-输出的 `mcp_args` 可直接传给 Codex MCP `mcp__google_sheets__batch_update_cells`;
+输出的 `mcp_args` 可直接传给当前宿主暴露的 Google Sheets MCP 批量更新工具（对应 `batch_update_cells` 能力）;
 `updates[*]` 同时保留行号、字段、A1 range 与值供审计。
 列位按表头名字推出(生产表角色列不连续);缺角色列 `missing_column`、行号不存在 `unknown_row`,零输出停机。
 canonical 的 `null` 写成空串(清格),不写字面 `None`。

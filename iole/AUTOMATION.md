@@ -1,34 +1,10 @@
-# Codex Automations 适配
+# 周期调度适配
 
-只在用户要求创建、检查或修改周期调度时读取；单次页面执行不需加载本文件。
+只在用户要求创建、检查或修改周期调度时读取；单次页面执行不需加载本文件。调用前先核实当前宿主暴露的原生周期调度工具 schema，按以下契约执行：
 
-`interval` 必须按宿主的实际计时语义配置，不能把空闲冷却窗口当作固定巡检周期。IOLE 每次被触发执行 [SKILL.md](SKILL.md#一次-loop) 定义的范围；用户已要求连续完成时，阶段通过不能作为提前结束点。
-Claude `/loop` 在当前线程持续触发;Codex 等价适配为当前本地线程的 `heartbeat`,
-只有人明确要求“每轮创建独立任务/独立项目任务”时才用 `cron`。
-Codex `mcp__codex_app` 命名空间的方法 `automation_update`（完整工具名
-`mcp__codex_app__automation_update`）统一适配原流程的三个方法:
-
-| 原方法 | Codex 适配 |
-|---|---|
-| `create_scheduled_task` | 默认调 `mcp__codex_app__automation_update` 的 `mode=create`,传 `kind=heartbeat`, `destination=thread`, `name`, `prompt`, `rrule`, `status=ACTIVE`;明确要求每轮独立任务时才先用 `codex_app__list_projects` 取得 `projectId`,再以 `kind=cron`, `destination=local`, `executionEnvironment=local` 创建 |
-| `list_scheduled_tasks` | 只读检索 `${CODEX_HOME:-$HOME/.codex}/automations/*/automation.toml` 得到候选 ID,再对候选逐个调 `mcp__codex_app__automation_update` 的 `mode=view` 确认 |
-| `update_scheduled_task` | 先 `mode=view` 取回完整现值,再对同一 ID 调 `mode=update`;保留原 `kind` 和目标线程/项目,只替换用户要求变更的字段,其余完整传回 |
-
-heartbeat 的唯一身份是 `target thread + link + role`;cron 的唯一身份是
-`project + link + role`:已存在则更新,不存在才创建。
-创建时 `prompt` 只描述“使用本 skill 和固定参数执行一次 loop”;项目绑定、
-线程绑定、周期和状态分别放在 `projectId`/`destination=thread`, `rrule`,
-`status=ACTIVE`,不混入 prompt。heartbeat 不传 `projectId`, `model`,
-`reasoningEffort`, `executionEnvironment`;cron 的 `model` 和 `reasoningEffort`
-有人显式指定时用指定值,否则沿用当前 Codex 会话配置,无法确定时报
-`scheduler_config_unavailable`,不猜测。
-将 `interval` 转换为宿主接受的 RFC 5545 RRULE。当前 Codex 的分钟间隔 heartbeat 按“上次运行、绑定会话更新时间”的较晚值加间隔计算冷却期；会话活动会推迟派发。用户要求每半小时巡检时，使用按时钟的小时规则、分钟为 0 和 30，保留 heartbeat 及原绑定；只有要求空闲后检查时才选分钟间隔。宿主仍会避开正在执行或等待用户的会话，并可能加入短抖动，不能承诺严格准点。更新后核对实际保存的规则与下一次计划时间，不以 ACTIVE 代替派发验证。此语义以当前宿主实现为准，升级后异常须重新核对。cron 只接受小时周期或周计划;
-其他周期报 `unsupported_interval`,不调用调度工具,
-也不悄悄更换周期。不直接编写 `automation.toml`。
-
-当前会话未暴露 `mcp__codex_app__automation_update` 时报 `scheduler_unavailable`,
-明确“未创建或更新周期调度”;不把业务行标记为 failed,不声称已调度,
-也不用进程内 `sleep` 假装周期调度。
-`mcp__codex_app__automation_update` 是 Codex Desktop 的本机动态工具,只在 `local` 任务中注入;
-当前任务的 `hostId` 为 `slingshot:*` 等远程宿主时同样报 `scheduler_unavailable`,
-不直接改写本机 Automation 存储绕过宿主限制。
+- **默认模式与隔离边界**：默认创建绑定到当前会话/线程的持续触发调度；仅当用户明确要求“每轮创建独立任务/独立项目任务”时，才创建独立运行的周期任务并显式绑定目标项目/工作区。宿主不支持用户要求的模式时直接报 `scheduler_unavailable`，不得静默降级。
+- **幂等查重与更新**：线程绑定调度以 `target thread + link + role` 为唯一身份，独立任务以 `project + link + role` 为唯一身份；已存在则更新，不存在才创建。先通过宿主只读列举/查询工具检查已有调度；若宿主仅提供按 ID 查看工具而无列举工具，可只读检索宿主本地调度配置取得候选 ID，再逐个经宿主只读查看工具确认现值。更新时先读完整现值、保留原模式/目标绑定及未变更字段；优先对同一任务 ID 原地更新，若宿主仅支持取消后重建，则在保留未变更字段后取消旧任务并按新配置重建。
+- **Prompt 与参数分离**：`prompt` 只描述“使用本 skill 和固定参数执行一次 loop”；目标绑定、周期规则与启用状态通过工具结构化参数设置，不混入 prompt。IOLE 每次触发执行 [SKILL.md](SKILL.md#一次-loop) 定义的范围；用户已要求连续完成时，阶段通过不能作为提前结束点。
+- **模型与推理参数**：绑定当前会话/线程的调度不得传入仅属独立任务的项目、运行环境、模型或推理强度等参数（以当前模式 schema 为准）。独立周期任务（或工具 schema 要求显式提供模型/推理配置时）优先使用用户显式指定值，未指定则沿用当前宿主会话配置，无法确定时报 `scheduler_config_unavailable`，不猜测。
+- **周期语义与核验**：将 `interval` 转为当前宿主接受的定时表达式（如 cron 或 RFC 5545 RRULE），按宿主实际计时语义配置，不能把会话空闲冷却窗口当作固定巡检周期——仅在用户要求“空闲后检查”时选用基于会话活动延后的冷却间隔；要求按固定周期巡检（如每半小时）时选用按时钟对齐的规则（如每小时第 0、30 分）。宿主仍可能避开正在执行或等待用户的会话并加入短抖动，不能承诺严格准点。宿主不支持所需周期粒度时直接报 `unsupported_interval`，不调用调度工具、不悄悄更换周期。创建或更新后核对实际保存的规则与下一次计划时间，不以活跃状态代替派发验证。
+- **安全与不可用处理**：禁止直接手改宿主的本地调度配置文件来绕过工具限制。当前会话未暴露可用的原生周期调度能力（含不支持本机调度的远程宿主）时，报 `scheduler_unavailable` 并明确说明“未创建或更新周期调度”；不把业务行标为 `failed`，不声称已调度，也不用进程内 `sleep` 假装周期调度。

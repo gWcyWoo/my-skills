@@ -20,7 +20,7 @@ related 从入口可达节点开始；all 把作用域内所有标题作为候�
 
 ## 本地台账
 
-工作目录：`{project}/.codex/cti/{run_id}/`，run_id 用工具生成唯一值。
+工作目录：`{project}/.cti/{run_id}/`，run_id 用工具生成唯一值。
 
 - `run.json`：source、project、scope、operation、入口、队列、节点映射、引用边及状态。
 - `snapshots/`：来源原始响应及生成时的原值，不存凭据。

@@ -377,7 +377,7 @@ def prompt_for(state, phase):
     }[phase]
     if phase == "implement":
         instructions += (
-            " For local commands, follow ICP's Waiting for local commands templates. "
+            " For local commands, follow ICP's Waiting for local commands rules. "
             "When no independent work is available, set functions.exec's first-line "
             "// @exec: {\"yield_time_ms\": 60000} wrapper pragma; start exec_command with "
             "yield_time_ms=30000 and continue a returned process session with empty-input "

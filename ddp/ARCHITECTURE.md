@@ -22,7 +22,7 @@ dDP = deploy docker project。把 Docker 项目部署到 **dDLN 已准备好**�
 
 prose 编号菜单,用户回编号选;**即使只有一个也由用户选,绝不自动选中**。
 *为什么不能新建*:建/备服务器是 dDLN 的职责;dDP 只往已就绪的机器放项目。
-*为什么 prose 不用 `request_user_input` 或其他选择题工具*:单 profile 时不适用;且偏好 prose 对话。
+*为什么 prose 不用选择题/表单提问工具*:单 profile 时不适用;且偏好 prose 对话。
 
 ## 3. Phase 1 — 环境检查(只查不修)
 

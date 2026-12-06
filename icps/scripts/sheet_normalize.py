@@ -46,7 +46,7 @@ def emit(ok, payload, code=0):
 
 
 def _documents(doc):
-    """Yield JSON payloads nested in Codex CallToolResult envelopes."""
+    """Yield JSON payloads nested in MCP CallToolResult envelopes."""
     stack = [doc]
     while stack:
         candidate = stack.pop()
@@ -67,7 +67,7 @@ def _documents(doc):
 
 
 def extract_values(doc):
-    """Accept Codex CallToolResult, legacy MCP envelopes, or bare values."""
+    """Accept MCP CallToolResult, legacy MCP envelopes, or bare values."""
     if isinstance(doc, list):
         return doc
     for candidate in _documents(doc):
@@ -84,7 +84,7 @@ def extract_values(doc):
 
 
 def api_error(doc):
-    """Spot API errors and Codex CallToolResult `isError` envelopes."""
+    """Spot API errors and MCP CallToolResult `isError` envelopes."""
     for candidate in _documents(doc):
         if isinstance(candidate, dict) and isinstance(candidate.get("error"), dict):
             return candidate["error"]
@@ -180,7 +180,7 @@ def normalize(values):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="sheet_normalize.py")
     grp = ap.add_mutually_exclusive_group(required=True)
-    grp.add_argument("--values", help="JSON file holding raw mcp__google_sheets__get_sheet_data output")
+    grp.add_argument("--values", help="JSON file holding raw Google Sheets get_sheet_data MCP output")
     grp.add_argument("--stdin", action="store_true",
                      help="read raw MCP JSON from stdin instead of a file")
     ap.add_argument("--save-raw", metavar="PATH",

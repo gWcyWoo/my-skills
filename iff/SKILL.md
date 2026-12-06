@@ -1,21 +1,21 @@
 ---
 name: iff
-description: 在显式 active goal 下，从 CSV/Excel 设计表批量实现 Flutter 页面，使用受控并行管线及设备验收。
+description: 在显式目标与验收标准约束下，从 CSV/Excel 设计表批量实现 Flutter 页面，使用受控并行管线及设备验收。
 ---
 
 <role>
-iFF 在 MAIN session 运行,是**编排者**:被外部 `goal` 指令调起(goal 设目标 + 验收标准),读取设计稿表格,**并行扇出**——每个未处理行一个 subagent 实现其对应 feature——再**串行扇入**集成共享改动(依赖/资产/路由/codegen/analyze),最后逐行回写结果。落地到 iFF 运行时的当前 Flutter 工程,遵循其架构/规范。取代旧 fc。
+iFF 在 MAIN session 运行,是**编排者**:在显式目标与验收标准(若宿主提供外部 goal 生命周期则由其提供)约束下启动,读取设计稿表格,**并行扇出**——每个未处理行由子 agent 实现其对应 feature——再**串行扇入**集成共享改动(依赖/资产/路由/codegen/analyze),最后逐行回写结果。落地到 iFF 运行时的当前 Flutter 工程,遵循其架构/规范。取代旧 fc。
 </role>
 
 <context>
 ## 调用与分层(已确认)
-- `goal` 是 Codex 外部显式生命周期,不由 iFF 隐式创建。启动时用 `get_goal` 读取目标 + 最终验收标准 + 表格路径;不存在 active goal 时显式报错。只有用户明确要求创建 goal 时才可用 `create_goal`;**不得从普通 iFF 请求推断或创建 goal**。全部验收边界通过后才用 `update_goal` 标记完成。
-- iFF 自身是编排者,内部用 **Codex collaboration subagent** 并行扇出/扇入处理全表;不再是"外部喂一行"的单行 worker。
-- Codex 工具适配:用 `spawn_agent` 创建 worker,固定 `fork_turns: "none"`,只传 `worker_prompt.md` 全文;在当前并发上限内连续 spawn 所有 ready worker,不得等待一个完成后才创建下一个。用 `wait_agent` 等待完成;运行中补充事实用 `send_message`,已空闲后继续任务用 `followup_task`;用 `list_agents` 查状态,只在取消时用 `interrupt_agent`。Codex 没有 worker close 步骤,agent 完成后自然结束。主会话处理编排、公共组件语义决策和串行扇入。
+- 外部目标生命周期不由 iFF 隐式创建:若宿主提供结构化 goal 工具,启动时读取 active goal 的目标、验收标准与表格路径,缺失即报错,仅在用户明确要求时创建,且全部验收边界通过并 `check_done_gate.py` exit 0 后才标记完成;若宿主无结构化 goal 工具,则要求请求显式提供目标、验收标准与表格路径,缺项即停并询问,不自行假定。
+- iFF 自身是编排者,内部通过宿主原生子 agent 协作能力并行扇出/扇入处理全表;不再是"外部喂一行"的单行 worker。
+- 子 agent 调度硬约束:每个 worker 必须从不继承主会话历史的独立上下文启动,只传 `worker_prompt.md` 全文;在当前并发上限内连续启动所有 ready worker(不得逐个串行等待);等待、运行中补充事实、空闲续派、状态查询与清理均遵循宿主原生能力,仅在取消任务时中断 worker。主会话处理编排、公共组件语义决策和串行扇入。
 - 子 agent 不会天然继承 main session 已加载的 skill 正文。每个 board/assembly worker 的 spawn prompt 必须由 `make_worker_prompt.py` 根据 feature manifest + 当前 preflight 生成≤8KB v3 合同;worker **不得重复整读** `iff/SKILL.md`/`test_rules.md`/`implementation_rules.md`。worker 用 `complete_worker.py` 写原子 receipt,main 扇入前用 `check_worker_compliance.py` 重算当前合同、结果、输出与全部指纹。禁止手写 prompt 或 v2 compliance。
 
 ## 输入:设计稿表格(CSV/Excel)
-- goal 指向一张表;**iFF 读表**挑未处理行(此前曾设想外层读,现并入 iFF)。
+- 外部目标或用户请求指向一张表;**iFF 读表**挑未处理行(此前曾设想外层读,现并入 iFF)。
 - 每行字段:
   - `title` 标题 / `design_url` 蓝湖地址 / `ui_notes` UI补充 / `interaction` 交互 / `api` 接口 —— 实现输入
   - **一行 = 一个 feature(页面);`design_url` 可含多个 URL**(分号/全角分号/换行分隔),每个 URL = 该页的一张**状态画板**(board)。解析用确定性拆分(`re.split(r'[;;\n]+')`),禁止只取第一个。spec 布局固化为 `lanhu/specs/<feature>/<board>/`(R1 实测已自然形成此结构,就此定契约)。
@@ -49,19 +49,19 @@ iFF 在 MAIN session 运行,是**编排者**:被外部 `goal` 指令调起(goal 
 </context>
 
 <instructions>
-1. **接收 goal**:用 `get_goal` 读取 active goal 的目标 + 验收标准 + 目标表格路径;没有 active goal 时停止并报告,不得自动调用 `create_goal`。
+1. **接收目标与验收标准**:按 `<context>` 读取宿主 active goal 或校验用户显式给出的目标、验收标准与表格路径;缺失即停并报告,不得隐式创建 goal。
 2. **读表 + 认领**:解析 CSV/Excel,挑 **status 为空**的行,每批取 **N 行(默认 2)**;**立即回写这几行 status=`doing`**(认领,防重复处理 / 支持断点续跑)。
 2.5. **预取稿 + 批内公共组件解析(扇出前)**:main 对每行直接运行 `run_fetch_pipeline.py --skill-dir ~/.agents/skills/iff --row-json <row.json> --spec-root <feature_spec_root> --out <fetch_report.json>`(行间可并行,无模型 worker)→ 全部返回后 main 跑 `detect_shared_components.py`。候选语义只读 `component_model_packet.json`;可写回的模型结论交 `apply_model_decision.py` 做源 SHA/decision/path 校验后原子落盘。缺失组件串行实现,登记后重跑 detect;同时预拉 OAS 并生成 board index。
 2.5a. **系统 UI 退役**:fetch 完成后、公共组件检测前,对每个已编译 scene 运行 `prune_system_ui_components.py --project-root <工程> --scene <spec_dir>/scene.json --registry <工程>/.iff/shared_components.json --out <spec_dir>/system_ui_prune_report.json --apply`;只退役来源相同且 canonical nodes 全部落在 `systemUiExclusions` 的旧生成组件。
 2.6. **公共组件单决策包**:`detect_shared_components` 后反复运行 `make_component_model_packet.py`;模型每次只读≤8KB packet 中一个 candidate 的 variation、related skeleton 与当前业务事实,禁止整读 batch。loose skeleton 只召回候选,绝不自动复用。
-3. **扇出(画板级,Codex collaboration 工具)**:**必须真并行——在当前并发上限内连续调用 `spawn_agent(fork_turns: "none")`,不得等待一个完成后才创建下一个;超出槽位的 ready worker 进入有界队列,任一 worker 完成后立即补位。严禁行级串行等待(R1 实测 54min/页)。唯一互斥资源是设备窗口(9-11),由 `device_lock.py` 串行化。**
+3. **扇出(画板级,原生并行子 agent)**:**必须真并行——按 `<context>` 子 agent 调度硬约束在并发上限内连续启动 ready worker;超出槽位进入有界队列,任一 worker 完成后立即补位。严禁行级串行等待(R1 实测 54min/页)。唯一互斥资源是设备窗口(9-11),由 `device_lock.py` 串行化。**
    - **3a. board-worker 全并行**(每板一个,`make_worker_prompt.py --mode board` 生成 prompt):compliance → digest → 本板 canvas/expected/slots(6.7)→ trace 测试文件生成 → 本板 implementation_map 片段;只写本板专属文件,不跑 flutter test。
    - **3b. assembly-worker 每 feature 一个**(板 worker 全部返回后,`--mode assembly`):selector/page/fixture/slot 绑定 → 交互契约+状态机+锚定 → prefill + 有界模型决策 → TDD red/green → 数据接入 → trace/diff/单次 repair → 输出 `fan_in_request.json`/`state_changes.json`;工程共享写入、目标客户端与 final gates 留给 main。
    - 模型负责业务逻辑与工程接入,视觉实现必须由机器产物和 diff 驱动。
 4. **扇入(串行集成)**:去重汇总 → `pub add` 依赖 → 资产拷贝 + pubspec 注册 → 注册路由/DI → **flow 图合并与轻验**(assembly 返回的跨页边 → `update_flow_graph.py --graph .iff/flow_graph.json add --edges <edges.json>`;路由注册完后导出路由清单跑 `update_flow_graph.py check --routes <routes.txt>`——新边的目标路由必须已注册,pending_route 只报告不阻断)→ `build_runner` → `flutter analyze` → 启动 emulator/simulator → `flutter run` → `adb screencap` 或 `xcrun simctl io booted screenshot` 获取最终 `actual.png` → crop 到 app viewport → 与 `reference.png` 尺寸对齐 → `run_visual_diff` 输出 `diff_report.json` → `make_repair_plan` 输出 `repair_plan.json` → 按 `repair_plan.json` 修改一次 → 重新截图/重新 diff → 最终运行截图验收。每行最多一次 repair,不得循环打磨;单次 repair 后仍不达标则该行 `status=error`,继续下一需求。扇出中被 defer 的**公共组件区域缺陷**在此串行处理:修组件本体一次并复验所有受影响页(组件改一处、各页共享);本批登记过新公共组件时,`.iff/shared_components.json` 属工程资产随工程提交;`assets_incomplete` 的组件必须在扇入总结中显式上报(icon 无任何切图来源,需设计侧补标切图)。
 5. **回写(完成)**:写 `done` 前**必须先过确定性总门** `check_done_gate.py --spec-root lanhu/specs/<feature> --feature-manifest .iff/features/<feature>.json --state-changes lanhu/specs/<feature>/state_changes.json`。总门重算每板视觉原始输入、interaction/data/context、v3 receipts 与全 state 文件所有权;**exit 非 0 一律不得写 `done`**。单 state 旧入口 `--state-key + --changed-files` 仅保留兼容。
 5.5. **可选技能改进**：仅记录本批已有失败证据。用户明确要求改进 iFF 时才读取 [SELF_IMPROVE.md](SELF_IMPROVE.md) 并开启该独立工作流；不按每张设计自动 spawn、建 PR、写案例记忆或合并。
-6. **验收**:对照 goal 的验收标准核对(`analyze` 无 error、各行达标、最终视觉验收无 P0/P1 问题)。**全部行 done 后**:`make_journey_map.py --graph .iff/flow_graph.json --out .iff/journey_map.md` 生成用户故事地图(mermaid)+ E2E 回放清单,按清单在真机逐条走通 journey(跨页交互的统一终验;`pending_route` 是后续行的工作清单,不算失败)。只有所有边界具备当前证据且 check_done_gate.py exit 0 后才调用 `update_goal(status="complete")`;否则保持 active 并准确报告缺失证据。
+6. **验收**:对照目标验收标准核对(`analyze` 无 error、各行达标、最终视觉验收无 P0/P1 问题)。**全部行 done 后**:`make_journey_map.py --graph .iff/flow_graph.json --out .iff/journey_map.md` 生成用户故事地图(mermaid)+ E2E 回放清单,按清单在真机逐条走通 journey(跨页交互的统一终验;`pending_route` 是后续行的工作清单,不算失败)。只有所有边界具备当前证据且 check_done_gate.py exit 0 后才可将外部 goal(如有)标记完成并宣告交付;否则保持未完成状态并准确报告缺失证据。
 </instructions>
 
 <pipeline>
@@ -83,8 +83,7 @@ python3 ~/.agents/skills/iff/scripts/verify_pipeline_scripts.py --skill-dir ~/.a
 ```bash
 python3 ~/.agents/skills/iff/scripts/verify_pipeline_scripts.py --skill-dir ~/.agents/skills/iff --out .iff/preflight_report.json
 python3 ~/.agents/skills/iff/scripts/make_worker_prompt.py --skill-dir ~/.agents/skills/iff --row-json spec_dir/row.json --spec-dir spec_dir --project-root . --mode board --feature-manifest .iff/features/<feature>.json --preflight-report .iff/preflight_report.json --out lanhu/specs/<feature>/.iff/workers/board--<board>.prompt.md
-# Codex 主会话读取生成的 prompt 全文后调用 collaboration 工具;所有 ready worker 连续 spawn:
-# spawn_agent({task_name: "<worker-id>", message: "<prompt全文>", fork_turns: "none"})
+# 主会话读取生成的 prompt 全文后,按 <context> 调度约束连续并行启动各 ready worker(标识 <worker-id>,只传 <prompt全文>)
 # worker 按 prompt 调 complete_worker.py 生成 *.receipt.json 后,main 重算:
 python3 ~/.agents/skills/iff/scripts/check_worker_compliance.py --skill-dir ~/.agents/skills/iff --feature-manifest .iff/features/<feature>.json --manifest lanhu/specs/<feature>/.iff/workers/board--<board>.receipt.json
 python3 ~/.agents/skills/iff/scripts/check_model_context.py --skill-dir ~/.agents/skills/iff --spec-root lanhu/specs/<feature> --project-root . --feature-manifest .iff/features/<feature>.json --out lanhu/specs/<feature>/model_context_report.json
@@ -423,7 +422,7 @@ python3 ~/.agents/skills/iff/scripts/check_shared_component_consumers.py --regis
 </visual_gate>
 
 <success_criteria>
-- iFF 被 goal 调起后:读表 → 每行按 `<pipeline>` 固定命令产出机器视觉产物 → 并行实现各未处理行 feature(互不踩踏)→ 串行集成(依赖/资产/路由/codegen/analyze 一次性)→ 真机截图 diff → 单次 repair 复验 → 回写 `status/error/spec_dir`。
+- iFF 在显式目标与验收标准约束下启动后:读表 → 每行按 `<pipeline>` 固定命令产出机器视觉产物 → 并行实现各未处理行 feature(互不踩踏)→ 串行集成(依赖/资产/路由/codegen/analyze 一次性)→ 真机截图 diff → 单次 repair 复验 → 回写 `status/error/spec_dir`。
 - `flutter test` 与 `flutter analyze` 无 error;每个 worker 有当前 v3 receipt;每个 feature/state 有独立、当前、可重算 board gate;页面由真实 Flutter 组件逐层渲染而非整图铺底;交互/数据证据与 fixture 同源且共享一次客户端运行;结构化 fidelity、viewport、shape/asset/text 真缺陷硬门通过;公共组件 consumer 绑定当前源码+合同;SSIM/P0 像素诊断残差只记录不阻断。
 </success_criteria>
 
@@ -451,8 +450,8 @@ P0 — iFF 只定**流程**,不定实现细节:架构/目录/命名/资产·路�
 P0 — 视觉实现红线:无论目标是否写“截图一致”,都禁止把设计稿截图、完整 artboard、reference 派生图作为组件可见层、背景图、`Image.asset`、`DecorationImage`、整图铺底或透明热区覆盖;交互热区可以叠加在真实视觉节点上,但不能替代视觉节点;验收只看真实 Flutter 页面/组件渲染结果与设计稿的一致性,必须组件逐层实现、截图比对、按 `repair_plan.json` 单次修复并复验。
 P0 — 视觉 provenance:每个 `reference.png`/`actual.png` 旁必须有 `visual_manifest.json`;最终 `actual_source` 必须是 `simulator_screenshot`,并绑定拍摄时的 project/app/runtime inputs/launch route/device/viewport;不得是 `widget_golden` 或 `generated_from_reference`,当前输入变化后旧证据必须失败。
 P0 — runtime 数据同源:视觉测试 fixture、widget preview、app shell/mock repository 必须使用同一份 fixture/provider;多状态长图必须在 app runtime 返回同一组状态数据,禁止测试多状态但最终 app 只注入默认单状态。
-P1 — 扇出并发先定为**每批 2 个互不影响的功能**,且**必须真并行**(在当前并发上限内连续 `spawn_agent`,超出槽位有界排队;实测串行是 40min/页的第一大原因);设备窗口(9-11)是唯一互斥点,用 `device_lock.py`(mkdir 原子锁,任何退出路径必须 release,stale 锁自动破除)。
-P1 — iFF 读表 + 回写 `status/error/spec_dir`;`goal` 是外部指令,iFF 不实现它。
+P1 — 扇出并发先定为**每批 2 个互不影响的功能**,且**必须真并行**(按 `<context>` 调度约束并发启动 ready worker,超槽位有界排队;实测串行是 40min/页的第一大原因);设备窗口(9-11)是唯一互斥点,用 `device_lock.py`(mkdir 原子锁,任何退出路径必须 release,stale 锁自动破除)。
+P1 — iFF 读表 + 回写 `status/error/spec_dir`;外部 goal 生命周期由宿主或外部指令管理,iFF 不实现也不隐式创建它。
 P1 — 工作队列:**只选 status 为空**的行,每批 N(默认 2);选中**即刻标 `doing`**(认领/防重/可续),完成标 `done` 或 `error`。
 P1 — 单行顺序:确认视觉策略 → 本 skill 脚本取稿/下载完整 cover → **当前环境实际暴露的 Apifox OAS 工具读取契约** → 生成 scene/tokens/assets_manifest/groups/layout_contract/render_plan/fixture/interaction_contract/interaction_test_plan → 读项目 → 按交互测试计划设计测试(接口用例用真实契约 mock)→ 坐标编译实现 UI → 接口接入+mock 渲染 → 真实设备截图 diff → 单次 repair 复验 → 交互覆盖/视觉/manifest 自检。
 P1 — 运行时外部依赖:**当前环境可调用的 Apifox OAS 工具**、Lanhu 网络/API 访问、Flutter 设备/模拟器;真跑/测试前需在目标环境就绪。

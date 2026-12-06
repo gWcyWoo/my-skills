@@ -1,9 +1,9 @@
 ---
 name: icp
-description: 设计稿到代码的三阶段管线(Codex版)。根据 iole 传入的数据,按目标平台最佳实践实现代码;UI 完整实现设计稿,交互完整按描述实现(行为交互+数据交互)。
+description: 设计稿到代码的三阶段管线。根据 iole 传入的数据,按目标平台最佳实践实现代码;UI 完整实现设计稿,交互完整按描述实现(行为交互+数据交互)。
 ---
 
-# ICP(Codex 版)
+# ICP
 
 三阶段管线。模型做语义判断,脚本裁决确定性事实。
 
@@ -38,32 +38,19 @@ icp 不依赖调用方的数据格式。调用方（iole 或人）第一步将�
 
 ## Waiting for local commands
 
-When waiting is the only useful next action, use completion-sensitive native
-waits. These durations are upper bounds: completion returns immediately.
-Preserve the command's existing timeout, cancellation and result checks.
+When waiting is the only useful next action, use the host's completion-sensitive
+native wait or background-task notification mechanism. Configured wait durations
+are upper bounds: completion returns immediately. Preserve the command's
+existing timeout, cancellation and result checks.
 
-With `exec_command` / `write_stdin` inside `functions.exec`, keep the wrapper's
-wait longer than the inner operation. Start a command once:
-
-```javascript
-// @exec: {"yield_time_ms": 60000, "max_output_tokens": 2000}
-text(await tools.exec_command({cmd: "<command>", yield_time_ms: 30000, max_output_tokens: 2000}));
-```
-
-After that wrapper completes, if the command returned a `session_id`, continue
-the same process without sending input:
-
-```javascript
-// @exec: {"yield_time_ms": 60000, "max_output_tokens": 2000}
-text(await tools.write_stdin({session_id: SESSION_ID, chars: "", yield_time_ms: 45000, max_output_tokens: 2000}));
-```
-
-If the **wrapper** instead returns `Script running with cell ID ...`, use
-`functions.wait` with that `cell_id` and `yield_time_ms: 60000` until the wrapper
-completes. A cell ID is not a process session ID. Do not issue another
-`write_stdin`, status probe or log read for that same command while its wrapper
-is still waiting. Do not omit the outer wait duration or replace it with a
-one-second poll, fixed sleep or a command restart.
+Start each long-running command once. When the host provides nested or wrapped
+command execution, keep the outer wait duration longer than the inner operation.
+If a command continues asynchronously and returns a process/session/task handle,
+continue waiting on that same handle (or yield until the host delivers its
+completion notification) without sending extraneous input, restarting the
+command, or issuing duplicate status probes or log reads while it is still
+running. Never replace native waiting with a one-second poll loop or fixed
+`sleep`.
 
 Respect the exposed host limits and any nearer control deadline. A shorter wait
 needs an actual deadline or independent action to perform; unchanged output is

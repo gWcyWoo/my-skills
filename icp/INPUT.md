@@ -70,7 +70,7 @@ python3 extract/scripts/design_fetch.py fetch --ref "<设计稿引用>" --out-di
 一个实现 `parse_ref` / `fetch` 的适配器模块，产物契约不变。
 
 Cookie 要放在**实际跑 iole/icp 的进程**能读到的地方：在另一个终端里 `export` 的变量，
-Claude Code / Codex 的会话与无头 runner 都读不到，所以自建平台推荐用文件。取法：浏览器登录平台 →
+各类 Agent 宿主会话与无头 runner 通常都读不到，所以自建平台推荐用文件。取法：浏览器登录平台 →
 开发者工具 Network → 刷新 → 点 `projects` 请求 → Request Headers 里 `cookie` 右键 Copy value，然后在终端（zsh）运行：
 
 ```bash

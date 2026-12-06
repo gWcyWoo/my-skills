@@ -22,7 +22,7 @@ from pathlib import Path
 
 SCHEMA = "iole.run"
 STATUSES = ("pending", "doing", "done", "partial", "failed", "blocked")
-LOG_DIR = Path.home() / ".codex" / "logs" / "iole"
+LOG_DIR = Path.home() / ".agents" / "logs" / "iole"
 
 # 工厂表:域名模式 → (kind, skill)。新增来源只加一行。
 SOURCES = [

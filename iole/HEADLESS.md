@@ -1,9 +1,13 @@
 # Headless page execution
 
-Use this mode for a recorded multi-page IOLE run when an active conversational
-coordinator would otherwise spend its turns waiting. A local process supervises
-bounded `codex exec --json` jobs. No coordinator model runs while an ICP job is
-working. The ICP job still performs the required implementation and acceptance.
+Use this optional mode for a recorded multi-page IOLE run when an active
+conversational coordinator would otherwise spend its turns waiting. The bundled
+`scripts/runner.py` currently implements this supervisor on top of bounded
+`codex exec --json` jobs (requiring Codex CLI on the host). If running IOLE in
+another harness without Codex CLI, use conversational subagent dispatch per
+[SKILL.md](SKILL.md#页面执行上下文) instead. No coordinator model runs while an
+ICP job is working. The ICP job still performs the required implementation and
+acceptance.
 
 ## Prerequisites and handover
 
@@ -57,8 +61,8 @@ python3 /path/to/skills/iole/scripts/runner.py resume \
 ```
 
 `start` returns after the local supervisor is registered. The supervisor then
-continues independently of the initiating conversational turn; it is not an
-Automation heartbeat and must not be wrapped in an agent's polling/wait loop.
+continues independently of the initiating conversational turn; it is not a
+periodic scheduler / heartbeat and must not be wrapped in an agent's polling/wait loop.
 It needs the machine and local process to remain available. Check `status` when
 the user asks, when diagnosing a reported error, or before an ownership change.
 Do not create a minute-by-minute model monitor around it.

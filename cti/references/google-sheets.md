@@ -2,7 +2,7 @@
 
 ## 发现工具与定位
 
-优先使用当前可调用的 `mcp__google_sheets__list_sheets`、`get_sheet_data`、`batch_update_cells`，调用前检查当前工具 schema。不修改连接器配置，不执行业务 API。
+优先使用当前宿主暴露的 Google Sheets MCP 工具（对应 `list_sheets`、`get_sheet_data`、`batch_update_cells` 能力），调用前检查当前工具 schema。不修改连接器配置，不执行业务 API。
 
 解析 `/spreadsheets/d/{id}` 的文档 ID、query/fragment 中的 `gid`、`range` 等选择信息。query 与 fragment 对同一参数冲突时报 ambiguous_selector。单行 range 可以选择入口 item；多行选择不擅自变成一个标题。
 

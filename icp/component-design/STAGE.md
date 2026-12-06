@@ -150,8 +150,8 @@ Sheet `api` 列只有语义提示（如 `/support`、`/feedback/types`），路�
 ### 解析流程
 
 1. 从 `api_description` 提取语义端点列表，记为 `semantic_hint`
-2. 使用用户指定或项目已确认的 Apifox 项目；未确定时读取可访问项目（`mcp__apifox_new_mcp__listAccessibleProjects`）核实，再用 `mcp__apifox_new_mcp__getStructureInfo` 按语义匹配真实端点，不猜项目或路径。
-3. 用 `mcp__apifox_new_mcp__readEntityDetails` 拉匹配到的端点详情（完整定义：method、path、
+2. 使用用户指定或项目已确认的 Apifox 项目；未确定时通过当前宿主暴露的 Apifox MCP 查询可访问项目（`listAccessibleProjects`）核实，再用 `getStructureInfo` 按语义匹配真实端点，不猜项目或路径。
+3. 用 `readEntityDetails` 拉匹配到的端点详情（完整定义：method、path、
    headers、parameters、security、requestBody、responses、deprecated、descriptions）。
    模型理解完整定义 + 项目已有网络层代码（API client、auth 模式、DTO 风格），综合产出 `resolved`：
    - `path` + `method`：真实路径

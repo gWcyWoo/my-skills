@@ -2,14 +2,14 @@
 """ICPS 写回 — canonical 角色单元格 → Google Sheets 更新载荷。
 
 分工同「归一」:列位解析与 A1 range 拼装是确定性变换,归脚本;
-真正的 `mcp__google_sheets__batch_update_cells` 调用是模型 I/O,归模型。
+真正的 Google Sheets `batch_update_cells` MCP 调用是模型 I/O,归模型。
 
 用法:
   sheet_writeback.py --values <raw.json> --link <sheet.json>
                      --spreadsheet-id <doc_id> --sheet <名>
                      --role <role> --row-ids r2,r8
 
-输出 mcp_args 可直接传给 mcp__google_sheets__batch_update_cells。
+输出 mcp_args 可直接传给 Google Sheets `batch_update_cells` MCP 工具。
 """
 
 import argparse
