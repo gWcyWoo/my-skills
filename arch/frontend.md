@@ -2,7 +2,7 @@
 
 The rules of `arch` that only the front end uses.
 
-**Interface requirements (`frontend`).** Every interface that the pages of the change use. Read the current back end first. An interface that exists and fits — in the code, or in a confirmed interface design of `.tech/arch/<slug>.md` — is "No change.". One that does not exist or does not fit is a "Needed from the back end:" block (see "Interface" in `SKILL.md`). When `.tech/arch/<slug>.md` holds a confirmed interface design, this part is still shown: each interface that the pages use is checked against it. A need that it does not meet is the part's open point.
+**Interface requirements (`frontend`).** Every interface that the pages of the change use. Read the current back end first. An interface that exists and fits — in the code, or in a confirmed interface design of `.tech/arch/<slug>.md` — is "No change.". One that does not exist or does not fit is a "Needed from the back end:" block (see "Interface" in [SKILL.md](SKILL.md)). When `.tech/arch/<slug>.md` holds a confirmed interface design, this part is still shown: each interface that the pages use is checked against it. A need that it does not meet is the part's open point.
 
 **Interface: shape tests.** After the blocks of the interface part, one line per interface — the front-end unit test cases that hold its data shape: the full response, each field that may be absent or empty, the empty list, each allowed value, each error case. An interface that the front end only uses and the change does not alter is listed with "No change." and its shape tests, read from the code.
 
@@ -56,7 +56,7 @@ P1 — Front end: reuse before new; a component draws and reports events; states
 
 ## Example turns
 
-The front-end turns of the example in `SKILL.md` (`arch -m=both`, 订单支持部分退款):
+The front-end turns of the example in [SKILL.md](SKILL.md) (`arch -m=both`, 订单支持部分退款):
 
 - 5/7 components: read first "the admin pages share `AmountInput` and `DataTable`", with evidence; rows `RefundForm | order page, 退款 area | New | the admin enters 退款金额 and clicks 退款; it shows the 可退金额 and the error | in: refundable amount, waiting, error; out: submit(amount)`, `AmountInput | inside RefundForm | Reuse | a money field | no change`, `RefundList | order page, 退款记录 area | New | one row per refund | in: refunds`; UI points "`RefundForm`: `order-refund/UI-06` 退款 cannot be clicked while 退款金额 is empty; breaks when the button ignores the empty field · `order-refund/UI-07` 退款 cannot be clicked while waiting · `order-refund/UI-08` the 可退金额 line shows 70 when the refundable amount is 70 · `order-refund/UI-09` "amount too high" shows under the field when the error is AMOUNT_TOO_HIGH", "`RefundList`: `order-refund/UI-10` one row per refund with its amount and status · `order-refund/UI-11` the empty text shows in place of the rows, and no row, when there is no refund; breaks when the list draws nothing for an empty list"; each other point ends with its "breaks when" in the same way → user: correct.
 - 6/7 hooks: rows `useOrderRefund | New | waiting, the error, the key of the request that is sent | submit(amount): sends 申请退款 one time while waiting, then loads the order again | 申请退款 | RefundForm`, `useOrder | Reuse | the order and its loading state | load, reload | the order query | the order page`; stays in the component "the 退款金额 text: one state, used by `RefundForm` alone, no logic changes it" → user: correct.
